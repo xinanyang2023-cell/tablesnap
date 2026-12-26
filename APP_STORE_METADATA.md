@@ -27,8 +27,8 @@
   SUBSCRIPTION & PRICING
   Try TableSnap free with 3 complete scans & exports. Upgrade to TableSnap Pro for unlimited scans and exports with flexible Weekly, Annual (includes a 3-day free trial), or one-time Lifetime access.
 
-  Privacy Policy: https://labelforgehq.github.io/tablesnap/privacy.html
-  Terms of Use: https://labelforgehq.github.io/tablesnap/terms.html
+  Privacy Policy: https://xinanyang2023-cell.github.io/tablesnap/privacy.html
+  Terms of Use: https://xinanyang2023-cell.github.io/tablesnap/terms.html
 
 ---
 

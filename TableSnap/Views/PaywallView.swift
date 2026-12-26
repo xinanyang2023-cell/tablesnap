@@ -266,8 +266,8 @@ struct PaywallView: View {
             }
 
             HStack(spacing: 16) {
-                Link(String(localized: "settings.terms", defaultValue: "Terms"), destination: URL(string: "https://labelforgehq.github.io/tablesnap/terms.html")!)
-                Link(String(localized: "settings.privacy", defaultValue: "Privacy"), destination: URL(string: "https://labelforgehq.github.io/tablesnap/privacy.html")!)
+                Link(String(localized: "settings.terms", defaultValue: "Terms"), destination: URL(string: "https://xinanyang2023-cell.github.io/tablesnap/terms.html")!)
+                Link(String(localized: "settings.privacy", defaultValue: "Privacy"), destination: URL(string: "https://xinanyang2023-cell.github.io/tablesnap/privacy.html")!)
             }
             .font(.caption2.weight(.semibold))
             .foregroundStyle(Color.inkSecondary)

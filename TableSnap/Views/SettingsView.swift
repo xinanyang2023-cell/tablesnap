@@ -57,9 +57,9 @@ struct SettingsView: View {
                     HStack(spacing: 6) {
                         Text("TableSnap 1.0.0")
                         Text("·")
-                        Link(String(localized: "settings.privacy", defaultValue: "Privacy"), destination: URL(string: "https://labelforgehq.github.io/tablesnap/privacy.html")!)
+                        Link(String(localized: "settings.privacy", defaultValue: "Privacy"), destination: URL(string: "https://xinanyang2023-cell.github.io/tablesnap/privacy.html")!)
                         Text("·")
-                        Link(String(localized: "settings.terms", defaultValue: "Terms"), destination: URL(string: "https://labelforgehq.github.io/tablesnap/terms.html")!)
+                        Link(String(localized: "settings.terms", defaultValue: "Terms"), destination: URL(string: "https://xinanyang2023-cell.github.io/tablesnap/terms.html")!)
                     }
                     .font(.caption)
                     .foregroundStyle(Color.inkSecondary)
