@@ -146,51 +146,54 @@ struct DocumentEditorView: View {
         let rows = document.grid.normalizedRows
         let colCount = document.grid.columnCount
 
-        return ScrollViewReader { proxy in
-            ScrollView([.horizontal, .vertical], showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 0) {
-                        Color.fillSubtle.frame(width: rowHeaderWidth, height: 28)
-                        ForEach(0..<colCount, id: \.self) { col in
-                            let isOn = selectedCol == col
-                            Text(TableGrid.columnLetter(col))
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(isOn ? Color.brand : Color.inkTertiary)
-                                .frame(width: cellWidth, height: 28)
-                                .background(isOn ? Color.brandSoft : Color.fillSubtle)
-                                .overlay(alignment: .trailing) { Color.hairline.opacity(0.5).frame(width: 0.5) }
-                                .onTapGesture { select(row: selectedRow ?? 0, col: col) }
-                        }
-                    }
-                    .overlay(alignment: .bottom) { Color.hairline.frame(height: 0.5) }
-
-                    ForEach(0..<rows.count, id: \.self) { row in
-                        let isHeader = document.grid.hasHeaderRow && row == 0
+        return GeometryReader { geo in
+            ScrollViewReader { proxy in
+                ScrollView([.horizontal, .vertical], showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 0) {
-                            Text("\(row + 1)")
-                                .font(.system(size: 11, weight: .bold).monospacedDigit())
-                                .foregroundStyle(selectedRow == row ? Color.brand : Color.inkTertiary)
-                                .frame(width: rowHeaderWidth, height: cellHeight)
-                                .background(selectedRow == row ? Color.brandSoft : Color.fillSubtle)
-                                .overlay(alignment: .trailing) { Color.hairline.frame(width: 0.5) }
-
+                            Color.fillSubtle.frame(width: rowHeaderWidth, height: 28)
                             ForEach(0..<colCount, id: \.self) { col in
-                                cellView(value: rows[row][col], row: row, col: col, isHeader: isHeader)
-                                    .id("cell-\(row)-\(col)")
+                                let isOn = selectedCol == col
+                                Text(TableGrid.columnLetter(col))
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(isOn ? Color.brand : Color.inkTertiary)
+                                    .frame(width: cellWidth, height: 28)
+                                    .background(isOn ? Color.brandSoft : Color.fillSubtle)
+                                    .overlay(alignment: .trailing) { Color.hairline.opacity(0.5).frame(width: 0.5) }
+                                    .onTapGesture { select(row: selectedRow ?? 0, col: col) }
+                            }
+                        }
+                        .overlay(alignment: .bottom) { Color.hairline.frame(height: 0.5) }
+
+                        ForEach(0..<rows.count, id: \.self) { row in
+                            let isHeader = document.grid.hasHeaderRow && row == 0
+                            HStack(spacing: 0) {
+                                Text("\(row + 1)")
+                                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(selectedRow == row ? Color.brand : Color.inkTertiary)
+                                    .frame(width: rowHeaderWidth, height: cellHeight)
+                                    .background(selectedRow == row ? Color.brandSoft : Color.fillSubtle)
+                                    .overlay(alignment: .trailing) { Color.hairline.frame(width: 0.5) }
+
+                                ForEach(0..<colCount, id: \.self) { col in
+                                    cellView(value: rows[row][col], row: row, col: col, isHeader: isHeader)
+                                        .id("cell-\(row)-\(col)")
+                                }
                             }
                         }
                     }
+                    .frame(minWidth: geo.size.width, minHeight: geo.size.height, alignment: .topLeading)
+                    .background(Color.surface)
                 }
                 .background(Color.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.hairline, lineWidth: 0.5))
+                .accessibilityIdentifier("spreadsheetGrid")
+                .onChange(of: selectedRow) { _, _ in scrollToSelection(proxy) }
+                .onChange(of: selectedCol) { _, _ in scrollToSelection(proxy) }
             }
-            .background(Color.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.hairline, lineWidth: 0.5))
-            .padding(.horizontal, 12)
-            .accessibilityIdentifier("spreadsheetGrid")
-            .onChange(of: selectedRow) { _, _ in scrollToSelection(proxy) }
-            .onChange(of: selectedCol) { _, _ in scrollToSelection(proxy) }
         }
+        .padding(.horizontal, 12)
     }
 
     private func cellView(value: String, row: Int, col: Int, isHeader: Bool) -> some View {
