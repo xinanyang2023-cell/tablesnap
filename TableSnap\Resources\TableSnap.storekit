@@ -1,0 +1,95 @@
+{
+  "identifier" : "A1B2C3D4-5678-49AB-CDEF-0123456789AB",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "29.99",
+      "familyShareable" : true,
+      "internalID" : "TABLESNAP_LIFETIME_01",
+      "localizations" : [
+        {
+          "description" : "Unlock unlimited table & text scans, Excel/CSV exports, and AI precision forever.",
+          "displayName" : "TableSnap Pro Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.labelforgehq.tablesnap.pro.lifetime",
+      "referenceName" : "TableSnap Pro Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "1000000001",
+    "_developerTeamID" : "9WFKNB99Q8",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "TABLESNAP_PRO_GROUP",
+      "localizations" : [
+        {
+          "customAppName" : "TableSnap",
+          "description" : "Unlimited scans, native Excel & CSV export, and AI table precision.",
+          "locale" : "en_US",
+          "name" : "TableSnap Pro"
+        }
+      ],
+      "name" : "TableSnap Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "TABLESNAP_WEEKLY_01",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlimited table-to-Excel & text scans, billed weekly.",
+              "displayName" : "Pro Weekly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.labelforgehq.tablesnap.pro.weekly",
+          "recurringSubscriptionPeriod" : "P1W",
+          "referenceName" : "TableSnap Pro Weekly",
+          "subscriptionGroupID" : "TABLESNAP_PRO_GROUP",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "19.99",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "TABLESNAP_ANNUAL_01",
+          "introductoryOffer" : {
+            "internalID" : "TABLESNAP_ANNUAL_TRIAL_3D",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P3D"
+          },
+          "localizations" : [
+            {
+              "description" : "Unlimited table-to-Excel & text scans with a 3-day free trial.",
+              "displayName" : "Pro Annual",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.labelforgehq.tablesnap.pro.annual",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "TableSnap Pro Annual",
+          "subscriptionGroupID" : "TABLESNAP_PRO_GROUP",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

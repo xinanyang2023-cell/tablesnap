@@ -1,0 +1,7 @@
+name = "tablesnap-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Configure secrets before deploying:
+# npx wrangler secret put GEMINI_API_KEY
+# npx wrangler secret put APP_CLIENT_TOKEN

@@ -1,0 +1,217 @@
+name: Archive & Upload to App Store Connect
+
+on:
+  workflow_dispatch:
+
+jobs:
+  archive-and-upload:
+    runs-on: macos-26-intel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Xcode & SDK version
+        run: xcodebuild -version
+
+      - name: Validate App Store Connect Secrets
+        run: |
+          if [ -z "${{ secrets.ASC_KEY_ID }}" ] || [ -z "${{ secrets.ASC_ISSUER_ID }}" ] || [ -z "${{ secrets.ASC_KEY_P8 }}" ]; then
+            echo "Missing ASC_KEY_ID, ASC_ISSUER_ID, or ASC_KEY_P8 in GitHub repository secrets."
+            exit 1
+          fi
+
+      - name: Install XcodeGen and Python JWT tools
+        run: |
+          brew install xcodegen
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet pyjwt cryptography
+
+      - name: Write App Store Connect API Key
+        run: |
+          mkdir -p private_keys
+          printf '%s\n' "${{ secrets.ASC_KEY_P8 }}" > private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
+
+      - name: Provision Apple Distribution cert & App Store profile via ASC API
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          mkdir -p build/certs "$HOME/Library/MobileDevice/Provisioning Profiles"
+          openssl genrsa -out build/certs/dist.key 2048
+          openssl req -new -key build/certs/dist.key -out build/certs/dist.csr -subj "/CN=TableSnap CI Distribution/C=US"
+
+          .venv/bin/python3 - << 'PYEOF'
+          import base64, json, os, time, urllib.request, urllib.error
+          import jwt
+
+          key_id = os.environ["ASC_KEY_ID"]
+          issuer_id = os.environ["ASC_ISSUER_ID"]
+          with open(f"private_keys/AuthKey_{key_id}.p8", "r") as f:
+              private_key = f.read()
+
+          now = int(time.time())
+          token = jwt.encode(
+              {"iss": issuer_id, "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"},
+              private_key,
+              algorithm="ES256",
+              headers={"kid": key_id, "typ": "JWT"},
+          )
+
+          def api(method, path, payload=None):
+              url = f"https://api.appstoreconnect.apple.com{path}"
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(url, data=data, method=method)
+              req.add_header("Authorization", f"Bearer {token}")
+              req.add_header("Content-Type", "application/json")
+              try:
+                  with urllib.request.urlopen(req) as resp:
+                      body = resp.read().decode()
+                      return json.loads(body) if body else {}
+              except urllib.error.HTTPError as e:
+                  err_body = e.read().decode()
+                  print(f"API error {method} {path} -> {e.code}: {err_body}")
+                  raise
+
+          existing_certs = api("GET", "/v1/certificates?filter[certificateType]=DISTRIBUTION&limit=50")["data"]
+          for c in existing_certs:
+              try:
+                  api("DELETE", f"/v1/certificates/{c['id']}")
+                  print("Revoked old DISTRIBUTION cert:", c["id"])
+              except Exception as ex:
+                  print("Could not revoke cert:", ex)
+
+          with open("build/certs/dist.csr", "r") as f:
+              csr_pem = f.read()
+
+          cert_resp = api("POST", "/v1/certificates", {
+              "data": {
+                  "type": "certificates",
+                  "attributes": {
+                      "certificateType": "DISTRIBUTION",
+                      "csrContent": csr_pem,
+                  }
+              }
+          })
+          cert_id = cert_resp["data"]["id"]
+          cert_b64 = cert_resp["data"]["attributes"]["certificateContent"]
+          with open("build/certs/dist.cer", "wb") as f:
+              f.write(base64.b64decode(cert_b64))
+          print("Created DISTRIBUTION cert:", cert_id)
+
+          bundle_ident = "com.labelforgehq.tablesnap"
+          bundles = api("GET", "/v1/bundleIds?limit=200")["data"]
+          bundle_map = {b["attributes"]["identifier"]: b["id"] for b in bundles}
+          if bundle_ident not in bundle_map:
+              created = api("POST", "/v1/bundleIds", {
+                  "data": {
+                      "type": "bundleIds",
+                      "attributes": {
+                          "identifier": bundle_ident,
+                          "name": "TableSnap",
+                          "platform": "IOS",
+                      }
+                  }
+              })
+              bundle_map[bundle_ident] = created["data"]["id"]
+              print("Registered new Bundle ID:", bundle_ident)
+
+          profile_name = "TableSnap_AppStore_CI"
+          existing_profiles = api("GET", "/v1/profiles?limit=200")["data"]
+          for p in existing_profiles:
+              if p["attributes"]["name"] == profile_name:
+                  api("DELETE", f"/v1/profiles/{p['id']}")
+
+          presp = api("POST", "/v1/profiles", {
+              "data": {
+                  "type": "profiles",
+                  "attributes": {
+                      "name": profile_name,
+                      "profileType": "IOS_APP_STORE",
+                  },
+                  "relationships": {
+                      "bundleId": {"data": {"type": "bundleIds", "id": bundle_map[bundle_ident]}},
+                      "certificates": {"data": [{"type": "certificates", "id": cert_id}]},
+                  }
+              }
+          })
+          uuid = presp["data"]["attributes"]["uuid"]
+          pcontent = base64.b64decode(presp["data"]["attributes"]["profileContent"])
+          out_path = os.path.expanduser(f"~/Library/MobileDevice/Provisioning Profiles/{uuid}.mobileprovision")
+          with open(out_path, "wb") as f:
+              f.write(pcontent)
+          print(f"Created profile {profile_name} -> {uuid}")
+
+          with open("project.yml", "r") as f:
+              yml = f.read()
+
+          yml = yml.replace(
+              "PRODUCT_BUNDLE_IDENTIFIER: com.labelforgehq.tablesnap\n",
+              "PRODUCT_BUNDLE_IDENTIFIER: com.labelforgehq.tablesnap\n        DEVELOPMENT_TEAM: 9WFKNB99Q8\n        CODE_SIGN_STYLE: Manual\n        CODE_SIGN_IDENTITY: Apple Distribution\n        PROVISIONING_PROFILE_SPECIFIER: TableSnap_AppStore_CI\n"
+          )
+          with open("project.yml", "w") as f:
+              f.write(yml)
+          PYEOF
+
+          openssl x509 -in build/certs/dist.cer -inform DER -out build/certs/dist.pem
+          openssl pkcs12 -export -legacy -out build/certs/dist.p12 -inkey build/certs/dist.key -in build/certs/dist.pem -passout pass:ci1234
+
+          security create-keychain -p ci1234 build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci1234 build.keychain
+          security set-keychain-settings -t 3600 -l build.keychain
+          security import build/certs/dist.p12 -k build.keychain -P ci1234 -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci1234 build.keychain
+          security find-identity -v -p codesigning build.keychain
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Write ExportOptions.plist
+        run: |
+          cat << 'EOF' > ExportOptions.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>upload</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>signingCertificate</key>
+            <string>Apple Distribution</string>
+            <key>teamID</key>
+            <string>9WFKNB99Q8</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.labelforgehq.tablesnap</key>
+              <string>TableSnap_AppStore_CI</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Archive iOS app
+        run: |
+          xcodebuild \
+            -project TableSnap.xcodeproj \
+            -scheme TableSnap \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath build/TableSnap.xcarchive \
+            archive
+
+      - name: Export & Upload to App Store Connect
+        run: |
+          xcodebuild \
+            -exportArchive \
+            -archivePath build/TableSnap.xcarchive \
+            -exportOptionsPlist ExportOptions.plist \
+            -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$PWD/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"

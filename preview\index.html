@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TableSnap — iOS UI Preview</title>
+<style>
+  :root{
+    --accent:#0E7A70; --accent-2:#14A895; --accent-soft:rgba(14,122,112,.10); --accent-ring:rgba(14,122,112,.28);
+    --blue:#3B82F6; --blue-soft:rgba(59,130,246,.11);
+    --amber:#F59E0B;
+    --bg:#F4F5F7; --card:#FFFFFF; --fill:#EEF0F3; --fill-2:#F7F8FA;
+    --text:#0F172A; --text-2:#64748B; --text-3:#94A3B8;
+    --line:rgba(15,23,42,.08); --line-2:rgba(15,23,42,.05);
+    --shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.06);
+  }
+  body.dark{
+    --accent:#2DD4BF; --accent-2:#14B8A6; --accent-soft:rgba(45,212,191,.14); --accent-ring:rgba(45,212,191,.35);
+    --blue:#60A5FA; --blue-soft:rgba(96,165,250,.15);
+    --bg:#000; --card:#151517; --fill:#232326; --fill-2:#1B1B1E;
+    --text:#F8FAFC; --text-2:#A1A1AA; --text-3:#71717A;
+    --line:rgba(255,255,255,.09); --line-2:rgba(255,255,255,.05);
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(1200px 600px at 50% -10%,#16403b 0%,#0a1014 60%);color:#e5e7eb;
+    display:flex;flex-direction:column;align-items:center;padding:18px 16px 40px;-webkit-font-smoothing:antialiased}
+  button{font-family:inherit}
+  svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+  svg.i.sm{width:16px;height:16px} svg.i.xs{width:13px;height:13px} svg.i.lg{width:24px;height:24px}
+
+  /* Studio */
+  .studio{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin-bottom:20px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);padding:8px 10px;border-radius:14px;backdrop-filter:blur(14px)}
+  .studio b{color:#5eead4;font-size:13px;margin:0 6px}
+  .sbtn{background:transparent;color:#cbd5e1;border:1px solid transparent;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer}
+  .sbtn:hover{background:rgba(255,255,255,.08)}
+  .sbtn.on{background:#0E7A70;color:#fff}
+  .sdiv{width:1px;height:18px;background:rgba(255,255,255,.14);margin:0 4px}
+  select.sbtn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}
+  .hint{color:#94a3b8;font-size:12.5px;margin-top:16px;text-align:center;max-width:440px;line-height:1.5}
+
+  /* Phone */
+  .phone{width:393px;height:832px;background:#0b0b0c;border-radius:56px;padding:11px;position:relative;
+    box-shadow:0 40px 90px rgba(0,0,0,.6),inset 0 0 0 1.5px #3a3a3c,inset 0 0 0 5px #111}
+  .screen{width:100%;height:100%;background:var(--bg);color:var(--text);border-radius:46px;overflow:hidden;position:relative;display:flex;flex-direction:column;transition:background .25s}
+  .status{height:50px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;padding:12px 30px 0 34px;font-size:15px;font-weight:600;position:relative;z-index:6}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:34px;background:#000;border-radius:20px}
+  .status .r{display:flex;gap:6px;align-items:center}
+  .batt{width:25px;height:12px;border:1.5px solid currentColor;border-radius:4px;opacity:.9;position:relative}
+  .batt:after{content:"";position:absolute;inset:1.5px;background:currentColor;border-radius:1.5px}
+  #root{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+  .scroll{flex:1;overflow-y:auto;overflow-x:hidden}
+  .scroll::-webkit-scrollbar{width:0}
+  .home-ind{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--text);opacity:.85;z-index:50}
+
+  /* Common */
+  .px{padding-left:18px;padding-right:18px}
+  .card{background:var(--card);border-radius:20px;box-shadow:var(--shadow);border:1px solid var(--line-2)}
+  .press{transition:transform .12s ease,opacity .12s}
+  .press:active{transform:scale(.97);opacity:.9}
+  .muted{color:var(--text-2)}
+  .row{display:flex;align-items:center}
+  .between{justify-content:space-between}
+  .gap6{gap:6px}.gap8{gap:8px}.gap10{gap:10px}.gap12{gap:12px}
+  .circle-btn{width:36px;height:36px;border-radius:50%;border:none;background:var(--card);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow)}
+  .pro-badge{display:flex;align-items:center;gap:5px;border:none;cursor:pointer;height:32px;padding:0 12px;border-radius:99px;
+    background:linear-gradient(135deg,#F59E0B,#F97316);color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.3px;box-shadow:0 4px 12px rgba(249,115,22,.3)}
+  .pro-on{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+
+  /* Home */
+  .large-title{font-size:32px;font-weight:800;letter-spacing:-.8px;margin:0}
+  .greet{font-size:13px;color:var(--text-2);font-weight:500;margin-bottom:2px}
+  .search{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:12px;padding:0 12px;height:38px;color:var(--text-3);margin-top:12px}
+  .search input{flex:1;border:none;background:transparent;outline:none;font-size:15px;color:var(--text)}
+  .hero{position:relative;margin-top:16px;border-radius:26px;padding:16px;color:#fff;overflow:hidden;
+    background:linear-gradient(140deg,#0B6E65 0%,#0E8C7F 45%,#18B39E 100%);box-shadow:0 14px 30px rgba(14,122,112,.32)}
+  .hero:before{content:"";position:absolute;inset:0;opacity:.13;
+    background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:22px 22px;
+    mask-image:linear-gradient(160deg,#000 10%,transparent 75%);-webkit-mask-image:linear-gradient(160deg,#000 10%,transparent 75%)}
+  .hero>*{position:relative}
+  .glass-seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(255,255,255,.16);border-radius:99px;padding:4px;position:relative}
+  .glass-seg .thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:#fff;border-radius:99px;transition:transform .32s cubic-bezier(.3,1.3,.5,1);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .glass-seg.text .thumb{transform:translateX(100%)}
+  .glass-seg button{position:relative;z-index:1;border:none;background:none;color:rgba(255,255,255,.92);font-size:13.5px;font-weight:700;height:34px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:color .25s}
+  .glass-seg button.on{color:#0B6E65}
+  .hero h2{font-size:23px;font-weight:800;letter-spacing:-.4px;margin:18px 0 4px}
+  .hero p{margin:0;font-size:13.5px;opacity:.86;line-height:1.45}
+  .hero-actions{display:flex;gap:8px;margin-top:16px}
+  .scan-btn{flex:1;min-width:0;height:54px;border:none;border-radius:16px;background:#fff;color:#0B6E65;font-size:15px;font-weight:800;white-space:nowrap;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.12)}
+  .sq-btn{width:50px;height:54px;flex-shrink:0;border:none;border-radius:16px;background:rgba(255,255,255,.18);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font-size:9.5px;font-weight:700}
+  .usage{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18)}
+  .usage .bar{height:6px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:8px}
+  .usage .bar i{display:block;height:100%;background:#fff;border-radius:9px}
+  .go-pro{border:none;background:rgba(255,255,255,.2);color:#fff;font-size:12px;font-weight:800;padding:5px 10px;border-radius:99px;display:flex;align-items:center;gap:4px;cursor:pointer}
+
+  .sec-head{display:flex;justify-content:space-between;align-items:center;margin:24px 0 12px}
+  .sec-head h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.3px}
+  .mini-seg{display:flex;background:var(--fill);border-radius:10px;padding:3px}
+  .mini-seg button{border:none;background:none;color:var(--text-2);font-size:12px;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer}
+  .mini-seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .doc{display:flex;align-items:center;gap:13px;padding:12px;margin-bottom:10px;cursor:pointer}
+  .thumb-doc{width:50px;height:56px;border-radius:12px;flex-shrink:0;padding:9px 8px;display:flex;flex-direction:column;gap:3.5px;justify-content:center}
+  .thumb-doc.table{background:var(--accent-soft)}
+  .thumb-doc.text{background:var(--blue-soft)}
+  .thumb-doc .tr{display:flex;gap:3px}
+  .thumb-doc .tr i{flex:1;height:5px;border-radius:2px;background:var(--accent);opacity:.32}
+  .thumb-doc .tr.h i{opacity:1}
+  .thumb-doc .ln{height:4px;border-radius:2px;background:var(--blue);opacity:.45}
+  .thumb-doc .ln.h{opacity:1;width:70%}
+  .doc .meta{flex:1;min-width:0}
+  .doc .ttl{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+  .doc .sub{font-size:12.5px;color:var(--text-2);margin-top:4px;display:flex;align-items:center;gap:6px}
+  .dot{width:3px;height:3px;border-radius:50%;background:var(--text-3)}
+  .fmt{font-size:10px;font-weight:800;letter-spacing:.4px;padding:3px 7px;border-radius:6px}
+  .fmt.table{background:var(--accent-soft);color:var(--accent)}
+  .fmt.text{background:var(--blue-soft);color:var(--blue)}
+  .chev{color:var(--text-3)}
+  .pin{color:var(--amber)}
+  .empty{text-align:center;padding:26px 18px}
+  .steps{display:flex;justify-content:space-between;margin-top:18px;gap:6px}
+  .step{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text-2)}
+  .step .ic{width:42px;height:42px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center}
+
+  /* Nav inline */
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 10px;gap:8px;flex-shrink:0}
+  .back{border:none;background:none;color:var(--accent);font-size:16px;font-weight:600;display:flex;align-items:center;gap:1px;cursor:pointer;padding:6px 4px}
+  .nav-title{font-size:16px;font-weight:700;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .primary-pill{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;height:34px;padding:0 14px;border-radius:99px;display:flex;align-items:center;gap:6px;cursor:pointer;box-shadow:0 4px 12px var(--accent-ring)}
+
+  /* Editor */
+  .ed-stats{display:flex;align-items:center;gap:8px;padding:0 16px 10px;flex-shrink:0;flex-wrap:nowrap}
+  .tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:5px 9px;border-radius:99px;background:var(--fill);color:var(--text-2);white-space:nowrap}
+  .tag.acc{background:var(--accent-soft);color:var(--accent)}
+  .seg-sm{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin-left:auto}
+  .seg-sm button{border:none;background:none;color:var(--text-2);padding:4px 10px;border-radius:7px;cursor:pointer;display:flex}
+  .seg-sm button.on{background:var(--card);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .grid-card{flex:1;margin:0 12px;overflow:auto;border-radius:16px;background:var(--card);border:1px solid var(--line);position:relative}
+  .grid-card::-webkit-scrollbar{height:0;width:0}
+  table.sheet{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:100%}
+  .sheet th,.sheet td{border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2);padding:0 12px;height:44px;white-space:nowrap;text-align:left}
+  .sheet thead th{position:sticky;top:0;z-index:4;height:28px;background:var(--fill-2);color:var(--text-3);font-size:11px;font-weight:700;text-align:center;border-bottom:1px solid var(--line)}
+  .sheet thead th.on{color:var(--accent);background:#E3F2F0}
+  .sheet .rn{position:sticky;left:0;z-index:5;width:36px;min-width:36px;padding:0;text-align:center;background:var(--fill-2);color:var(--text-3);font-size:11px;font-weight:700;border-right:1px solid var(--line);box-shadow:2px 0 4px rgba(0,0,0,.04)}
+  .sheet thead th.rn{z-index:7}
+  .sheet .rn.on{color:var(--accent);background:#E3F2F0}
+  body.dark .sheet thead th.on,body.dark .sheet .rn.on{background:#123A36}
+  .sheet td.c{min-width:96px;max-width:150px;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:background .12s;position:relative;z-index:1}
+  .sheet td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .sheet tr.hdr td.c{font-weight:700;color:var(--accent);background:var(--accent-soft)}
+  .sheet tbody tr:not(.hdr):nth-child(even) td.c{background:var(--fill-2)}
+  .sheet td.c.band{background:rgba(14,122,112,.045)!important}
+  .sheet td.c.sel{box-shadow:inset 0 0 0 2px var(--accent);background:var(--card)!important;border-radius:3px}
+  .sheet td.c.empty-cell:after{content:"—";color:var(--text-3)}
+  .cell-editor{margin:10px 12px 0;padding:10px;display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .ref{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:800;color:var(--accent);background:var(--accent-soft);padding:6px 8px;border-radius:8px;min-width:40px;text-align:center}
+  .cell-editor input{flex:1;min-width:0;height:36px;border:1px solid var(--line);background:var(--fill-2);border-radius:10px;padding:0 10px;font-size:15px;color:var(--text);outline:none}
+  .cell-editor input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+  .nav-cell{width:34px;height:36px;border:none;border-radius:10px;background:var(--fill);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .toolbar{display:flex;justify-content:space-around;padding:10px 8px 26px;flex-shrink:0;margin-top:10px;background:var(--card);border-top:1px solid var(--line)}
+  .tbtn{border:none;background:none;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:600;cursor:pointer;min-width:54px;padding:2px}
+  .tbtn svg{color:var(--accent)}
+  .tbtn.danger svg,.tbtn.danger{color:#EF4444}
+  .tbtn:disabled{opacity:.35}
+  .text-card{flex:1;margin:0 12px;display:flex;flex-direction:column;overflow:hidden}
+  .text-card textarea{flex:1;border:none;resize:none;outline:none;background:transparent;color:var(--text);font-family:inherit;font-size:16px;line-height:1.65;padding:16px 18px}
+
+  /* Sheets / overlays */
+  .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.38);z-index:20;display:flex;align-items:flex-end;animation:fade .2s}
+  .sheet-m{width:100%;max-height:90%;overflow-y:auto;background:var(--bg);border-radius:28px 28px 0 0;padding:8px 16px 34px;animation:up .32s cubic-bezier(.2,.9,.3,1)}
+  .grab{width:38px;height:5px;border-radius:3px;background:var(--text-3);opacity:.5;margin:0 auto 12px}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .ex-head{display:flex;align-items:center;gap:12px;padding:12px}
+  .big-cta{width:100%;height:56px;border:none;border-radius:16px;background:linear-gradient(135deg,#0B6E65,#14A895);color:#fff;font-size:16.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;box-shadow:0 10px 22px var(--accent-ring)}
+  .sec-btn{width:100%;height:50px;border:none;border-radius:14px;background:var(--card);color:var(--text);font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:1px solid var(--line)}
+  .cap{font-size:12px;font-weight:700;color:var(--text-2);letter-spacing:.4px;text-transform:uppercase;margin:20px 4px 8px}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tiles.cols-3{grid-template-columns:repeat(3,1fr)}
+  .tiles.cols-3 .tile{padding:12px 10px}
+  .tile{border:none;text-align:left;padding:14px;cursor:pointer;color:var(--text);display:flex;flex-direction:column;gap:10px}
+  .tile .ic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+  .tile .t{font-size:14.5px;font-weight:700}
+  .tile .s{font-size:11.5px;color:var(--text-2);line-height:1.35;margin-top:2px}
+
+  /* Paywall */
+  .pw-hero{text-align:center;padding:6px 24px 0}
+  .pw-icon{width:76px;height:76px;margin:0 auto 14px;border-radius:24px;background:linear-gradient(140deg,#0B6E65,#18B39E);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 14px 30px rgba(14,122,112,.35)}
+  .pw-hero h2{margin:0;font-size:26px;font-weight:800;letter-spacing:-.6px}
+  .pw-hero p{margin:8px 0 0;font-size:14.5px;color:var(--text-2);line-height:1.45}
+  .feat{display:flex;align-items:center;gap:12px;font-size:14.5px;font-weight:600;padding:8px 0}
+  .feat .ck{width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center}
+  .plan{width:100%;display:flex;align-items:center;gap:12px;padding:14px;margin-bottom:10px;cursor:pointer;text-align:left;color:var(--text);border:2px solid transparent;background:var(--card);border-radius:18px;box-shadow:var(--shadow);position:relative;transition:border-color .15s}
+  .plan.on{border-color:var(--accent);background:linear-gradient(0deg,var(--accent-soft),var(--accent-soft)),var(--card)}
+  .radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--text-3);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .plan.on .radio{border-color:var(--accent);background:var(--accent);color:#fff}
+  .plan .pn{font-size:16px;font-weight:800}
+  .plan .pd{font-size:12.5px;color:var(--text-2);margin-top:2px}
+  .plan .pp{margin-left:auto;text-align:right}
+  .plan .pp b{font-size:18px;font-weight:800;display:block}
+  .plan .pp span{font-size:11px;color:var(--text-2)}
+  .ribbon{position:absolute;top:-10px;right:14px;background:linear-gradient(135deg,#F59E0B,#F97316);color:#fff;font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:99px;letter-spacing:.3px}
+  .timeline{padding:14px 16px;margin:6px 0 14px}
+  .tl{display:flex;gap:12px;position:relative;padding-bottom:12px}
+  .tl:last-child{padding-bottom:0}
+  .tl:not(:last-child):before{content:"";position:absolute;left:11px;top:24px;bottom:0;width:2px;background:var(--line)}
+  .tl .b{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--accent);color:#fff}
+  .tl .b.g{background:var(--fill);color:var(--text-2)}
+  .tl .h{font-size:13.5px;font-weight:700}
+  .tl .d{font-size:12px;color:var(--text-2);margin-top:1px}
+  .micro{text-align:center;font-size:12.5px;color:var(--text-2);margin-top:10px;display:flex;align-items:center;justify-content:center;gap:5px}
+  .links{display:flex;justify-content:center;gap:16px;margin-top:16px;font-size:12px;color:var(--text-2);font-weight:600}
+  .legal{font-size:10.5px;color:var(--text-3);text-align:center;line-height:1.45;margin-top:10px}
+
+  /* Settings */
+  .group{overflow:hidden;margin-bottom:22px}
+  .glabel{font-size:12.5px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.3px;margin:0 6px 7px}
+  .gi{display:flex;align-items:center;gap:12px;padding:11px 14px;font-size:15px;border-bottom:1px solid var(--line-2)}
+  .gi:last-child{border-bottom:none}
+  .gi .sic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+  .gi .gt{flex:1}
+  .gi .gs{font-size:12px;color:var(--text-2);margin-top:1px}
+  .switch{width:50px;height:30px;border:none;border-radius:99px;background:var(--accent);position:relative;cursor:pointer;flex-shrink:0;transition:background .2s;padding:0}
+  .switch:after{content:"";position:absolute;top:2px;left:22px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:left .2s}
+  .switch.off{background:var(--fill)}
+  .switch.off:after{left:2px}
+  .pw-cta-bar{padding:10px 18px 26px;background:var(--bg);border-top:1px solid var(--line-2);flex-shrink:0}
+  .member{padding:16px;display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#0B6E65,#18B39E);color:#fff;border:none}
+
+  /* Scanning */
+  .scan-ov{position:absolute;inset:0;z-index:30;background:#05080a;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;animation:fade .2s}
+  .paper{width:230px;height:290px;background:#f8fafc;border-radius:6px;position:relative;overflow:hidden;transform:perspective(600px) rotateX(8deg);box-shadow:0 20px 50px rgba(0,0,0,.5);padding:22px 18px}
+  .paper .pr{display:flex;gap:8px;margin-bottom:13px}
+  .paper .pr i{flex:1;height:8px;border-radius:2px;background:#cbd5e1}
+  .paper .pr.h i{background:#64748b}
+  .scanline{position:absolute;left:0;right:0;height:60px;background:linear-gradient(180deg,transparent,rgba(45,212,191,.45));border-bottom:2px solid #2dd4bf;animation:scan 1.1s ease-in-out infinite alternate}
+  @keyframes scan{from{top:-60px}to{top:250px}}
+  .corner{position:absolute;width:34px;height:34px;border:4px solid #2dd4bf}
+  .scan-steps{margin-top:34px;display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600}
+  .scan-steps div{display:flex;align-items:center;gap:8px;opacity:.35;transition:opacity .25s}
+  .scan-steps div.on{opacity:1}
+  .toast{position:absolute;top:58px;left:50%;transform:translateX(-50%);z-index:60;background:rgba(15,23,42,.92);color:#fff;padding:9px 14px;border-radius:99px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:7px;white-space:nowrap;animation:tin .3s cubic-bezier(.2,.9,.3,1.2);box-shadow:0 8px 20px rgba(0,0,0,.25)}
+  body.dark .toast{background:rgba(255,255,255,.95);color:#0f172a}
+  @keyframes tin{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+</head>
+<body>
+<div class="studio">
+  <b>TableSnap</b>
+  <button class="sbtn" data-nav="home" onclick="go('home')">Home</button>
+  <button class="sbtn" data-nav="table" onclick="openDoc(0)">Table Editor</button>
+  <button class="sbtn" data-nav="export" onclick="openDoc(0);state.showExport=true;render()">Export</button>
+  <button class="sbtn" data-nav="text" onclick="openDoc(3)">Text Editor</button>
+  <button class="sbtn" data-nav="scan" onclick="simulateScan()">Scanning</button>
+  <button class="sbtn" data-nav="paywall" onclick="go('paywall')">Paywall</button>
+  <button class="sbtn" data-nav="settings" onclick="go('settings')">Settings</button>
+  <button class="sbtn" data-nav="empty" onclick="state.empty=!state.empty;go('home')">Empty State</button>
+  <span class="sdiv"></span>
+  <button class="sbtn" onclick="document.body.classList.toggle('dark')">◐ Dark</button>
+  <select class="sbtn" onchange="state.lang=this.value;render()">
+    <option value="en">EN</option><option value="de">DE</option><option value="ja">JA</option><option value="fr">FR</option><option value="es">ES</option>
+  </select>
+</div>
+
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><div class="island"></div><span class="r">
+    <svg class="i sm" viewBox="0 0 24 24"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 4v16"/></svg>
+    <span class="batt"></span></span></div>
+  <div id="root"></div>
+  <div class="home-ind"></div>
+</div></div>
+<p class="hint">Everything is clickable: switch modes, tap cells to edit, use ‹ › to jump between cells, export, pick a plan. Toggle Dark mode and languages above.</p>
+
+<script>
+const P={
+ camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+ pdf:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+ file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8M16 17H8M10 9H8"/>',
+ table:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+ search:'<circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4-4"/>',
+ left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>',
+ share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4M12 2v13"/>',
+ copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ addrow:'<rect x="3" y="3" width="18" height="8" rx="2"/><path d="M12 15v6M9 18h6"/>',
+ addcol:'<rect x="3" y="3" width="8" height="18" rx="2"/><path d="M15 12h6M18 9v6"/>',
+ trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ spark:'<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/>',
+ lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+ pin:'<path d="M12 17v5M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V17h14v-1.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+ x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ header:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 3h18v6H3z" fill="currentColor" opacity=".25"/>',
+ crown:'<path d="m2 6 4 11h12l4-11-6 5-4-7-4 7-6-5z"/><path d="M6 21h12"/>',
+ inf:'<path d="M12 12c-2-2.7-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.3 6-4Zm0 0c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4Z"/>',
+ mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 5L2 7"/>',
+ zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+ eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+ hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+ dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+ restore:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+ doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+ wand:'<path d="m15 4-1 1M18 7l-1 1M20 4l-1 1M6 18l9-9 2 2-9 9H6z"/>',
+ cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ text:'<path d="M17 6.1H3M21 12.1H3M15.1 18H3"/>',
+ globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>',
+ star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>'
+};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
+
+const L={
+ en:{hi:"Good morning",tbl:"Table → Excel",txt:"Text → Notes",h_t:"Paper table to Excel",h_x:"Any page to clean text",p_t:"Auto-detects rows, columns & headers. Edit, then export .xlsx or .csv.",p_x:"Extracts crisp, paragraph-ready text from letters, contracts & notes.",scan:"Scan with Camera",photos:"Photos",pdf:"PDF",left:"free scans left",unl:"Go Unlimited",recent:"Recent",all:"All",tables:"Tables",text:"Text",export:"Export",search:"Search scans",pro:"PRO"},
+ de:{hi:"Guten Morgen",tbl:"Tabelle → Excel",txt:"Text → Notizen",h_t:"Papiertabelle zu Excel",h_x:"Jede Seite zu Text",p_t:"Erkennt Zeilen, Spalten & Kopfzeilen automatisch. Bearbeiten, dann als .xlsx oder .csv exportieren.",p_x:"Extrahiert sauberen Text aus Briefen, Verträgen & Notizen.",scan:"Mit Kamera scannen",photos:"Fotos",pdf:"PDF",left:"Gratis-Scans übrig",unl:"Unbegrenzt",recent:"Zuletzt",all:"Alle",tables:"Tabellen",text:"Text",export:"Export",search:"Scans durchsuchen",pro:"PRO"},
+ ja:{hi:"おはようございます",tbl:"表 → Excel",txt:"文字 → ノート",h_t:"紙の表をExcelに",h_x:"書類をきれいなテキストに",p_t:"行・列・見出しを自動認識。編集して.xlsx・.csvで書き出し。",p_x:"手紙・契約書・メモから整った文章を抽出します。",scan:"カメラでスキャン",photos:"写真",pdf:"PDF",left:"回の無料スキャン",unl:"無制限にする",recent:"最近",all:"すべて",tables:"表",text:"テキスト",export:"書き出し",search:"スキャンを検索",pro:"PRO"},
+ fr:{hi:"Bonjour",tbl:"Tableau → Excel",txt:"Texte → Notes",h_t:"Tableau papier vers Excel",h_x:"Toute page en texte",p_t:"Détecte lignes, colonnes et en-têtes. Modifiez puis exportez en .xlsx ou .csv.",p_x:"Extrait un texte net de lettres, contrats et notes.",scan:"Scanner",photos:"Photos",pdf:"PDF",left:"scans gratuits restants",unl:"Illimité",recent:"Récents",all:"Tous",tables:"Tableaux",text:"Texte",export:"Exporter",search:"Rechercher",pro:"PRO"},
+ es:{hi:"Buenos días",tbl:"Tabla → Excel",txt:"Texto → Notas",h_t:"Tabla en papel a Excel",h_x:"Cualquier página a texto",p_t:"Detecta filas, columnas y encabezados. Edita y exporta a .xlsx o .csv.",p_x:"Extrae texto limpio de cartas, contratos y notas.",scan:"Escanear con cámara",photos:"Fotos",pdf:"PDF",left:"escaneos gratis",unl:"Ilimitado",recent:"Recientes",all:"Todos",tables:"Tablas",text:"Texto",export:"Exportar",search:"Buscar",pro:"PRO"}
+};
+const t=k=>(L[state.lang]||L.en)[k]||L.en[k];
+
+const state={lang:'en',screen:'home',mode:'table',filter:'all',q:'',doc:0,sr:1,sc:4,showExport:false,scanning:false,scanStep:0,
+ isPro:false,plan:'annual',ai:true,toast:null,empty:false,freeLeft:2,
+ docs:[
+  {title:"Q4 Vendor Quote",mode:"table",pin:true,time:"30 min ago",engine:"AI Precision",hdr:true,rows:[["Item","SKU","Qty","Unit Price","Total"],["Ergonomic Chair","EC-402","12","$249.00","$2,988.00"],["Standing Desk 60\"","SD-600","6","$520.00","$3,120.00"],["Monitor Arm Dual","MA-210","12","$89.50","$1,074.00"],["USB-C Dock Pro","UD-118","15","$119.00","$1,785.00"],["LED Desk Lamp","DL-088","10","$45.00","$450.00"],["Cable Tray Kit","CT-033","","$18.00","$0.00"]]},
+  {title:"Monthly Expense Sheet",mode:"table",time:"Yesterday",engine:"On-Device",hdr:true,rows:[["Date","Category","Vendor","Amount"],["2026-12-03","Cloud Hosting","Cloudflare","$25.00"],["2026-12-08","Office Supplies","Staples","$84.20"],["2026-12-14","Client Lunch","Blue Bottle","$62.50"],["2026-12-19","Travel","Delta Air","$412.00"]]},
+  {title:"Warehouse Inventory #18",mode:"table",time:"2 days ago",engine:"On-Device",hdr:true,rows:[["Bin","Product","In Stock","Reorder"],["A-12","Thermal Labels 4x6","48","No"],["B-04","Kraft Mailers M","12","Yes"],["C-09","Bubble Wrap Roll","31","No"]]},
+  {title:"Signed Lease Addendum",mode:"text",time:"3 days ago",engine:"On-Device",hdr:false,rows:[[""]],text:"COMMERCIAL LEASE ADDENDUM\n\n1. Extension Term: The lease term is extended for an additional twelve (12) months beginning January 1, 2027 through December 31, 2027.\n\n2. Monthly Base Rent: Base rent shall remain $2,450.00 per month, payable on the first business day of each calendar month.\n\n3. Utilities & Maintenance: Tenant remains responsible for metered electricity and internet service; Landlord maintains HVAC and structural roof."}
+ ]};
+
+const col=n=>String.fromCharCode(65+n);
+const isNum=v=>{const s=String(v).replace(/[$€£¥,%\s]/g,'');return s!==''&&!isNaN(+s)};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function toast(m,icon='check'){state.toast={m,icon};render();clearTimeout(window._tt);window._tt=setTimeout(()=>{state.toast=null;render()},1700)}
+function go(s){state.showExport=false;state.screen=s;render(true)}
+function openDoc(i){state.doc=i;const d=state.docs[i];state.sr=d.hdr?1:0;state.sc=0;state.showExport=false;state.screen='editor';render(true)}
+function colSum(d,c){let s=0,n=0;for(let r=d.hdr?1:0;r<d.rows.length;r++){const v=d.rows[r][c];if(isNum(v)){s+=+String(v).replace(/[$€£¥,%\s]/g,'');n++}}return n>=2?s.toLocaleString(undefined,{maximumFractionDigits:2}):null}
+function simulateScan(){
+  if(!state.isPro&&state.freeLeft<=0){go('paywall');return}
+  state.scanning=true;state.scanStep=0;render();
+  [1,2,3].forEach(k=>setTimeout(()=>{state.scanStep=k;render()},k*550));
+  setTimeout(()=>{state.scanning=false;if(!state.isPro)state.freeLeft=Math.max(0,state.freeLeft-1);openDoc(state.mode==='table'?0:3);toast('6 rows × 5 columns detected','spark')},2100);
+}
+function moveCell(dir){const d=state.docs[state.doc];const C=d.rows[0].length,R=d.rows.length;let idx=state.sr*C+state.sc+dir;idx=Math.max(0,Math.min(R*C-1,idx));state.sr=Math.floor(idx/C);state.sc=idx%C;render();setTimeout(()=>{const el=document.getElementById('cellInput');el&&el.focus();document.querySelector('td.sel')?.scrollIntoView({block:'nearest',inline:'nearest'})},0)}
+function copyDoc(){const d=state.docs[state.doc];const isTable=d.mode==='table';navigator.clipboard?.writeText(isTable?d.rows.map(r=>r.join('\t')).join('\n'):d.text);toast(isTable?'Copied — paste into Excel or Sheets':'Copied text to clipboard','copy')}
+function dlCSV(isExcel){const d=state.docs[state.doc];const csv="\uFEFF"+d.rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\r\n");const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=d.title.replace(/\s+/g,'_')+'.csv';a.click();toast(isExcel?'Preview downloaded CSV (iOS exports native .xlsx)':'Saved '+a.download,'dl')}
+
+function thumb(d){
+  if(d.mode==='table') return `<div class="thumb-doc table">${[0,1,2,3].map(r=>`<div class="tr ${r===0?'h':''}"><i></i><i></i><i></i></div>`).join('')}</div>`;
+  return `<div class="thumb-doc text"><div class="ln h"></div><div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln"></div><div class="ln" style="width:55%"></div></div>`;
+}
+function navStudio(){
+  document.querySelectorAll('[data-nav]').forEach(b=>b.classList.remove('on'));
+  let k=state.screen;
+  if(state.scanning)k='scan';else if(state.showExport)k='export';else if(k==='editor')k=state.docs[state.doc].mode==='table'?'table':'text';else if(k==='home'&&state.empty)k='empty';
+  document.querySelector(`[data-nav="${k}"]`)?.classList.add('on');
+}
+
+function homeView(){
+  const docs=state.empty?[]:state.docs.map((d,i)=>({d,i})).filter(({d})=>(state.filter==='all'||d.mode===state.filter)&&(!state.q||d.title.toLowerCase().includes(state.q.toLowerCase()))).sort((a,b)=>(b.d.pin?1:0)-(a.d.pin?1:0));
+  const max=3,left=state.freeLeft;
+  return `<div class="scroll"><div class="px" style="padding-top:4px;padding-bottom:34px">
+    <div class="row between">
+      <div><div class="greet">${t('hi')}</div><h1 class="large-title">TableSnap</h1></div>
+      <div class="row gap8">
+        ${state.isPro?`<span class="pro-badge pro-on">${ic('crown','xs')} PRO</span>`:`<button class="pro-badge press" onclick="go('paywall')">${ic('crown','xs')} ${t('pro')}</button>`}
+        <button class="circle-btn press" onclick="go('settings')">${ic('gear','sm')}</button>
+      </div>
+    </div>
+    <label class="search">${ic('search','sm')}<input placeholder="${t('search')}" value="${esc(state.q)}" oninput="state.q=this.value;render();const e=document.querySelector('.search input');e.focus();e.setSelectionRange(e.value.length,e.value.length)"/></label>
+
+    <div class="hero">
+      <div class="glass-seg ${state.mode}"><span class="thumb"></span>
+        <button class="${state.mode==='table'?'on':''}" onclick="state.mode='table';render()">${ic('table','sm')} ${t('tbl')}</button>
+        <button class="${state.mode==='text'?'on':''}" onclick="state.mode='text';render()">${ic('text','sm')} ${t('txt')}</button>
+      </div>
+      <h2>${state.mode==='table'?t('h_t'):t('h_x')}</h2>
+      <p>${state.mode==='table'?t('p_t'):t('p_x')}</p>
+      <div class="hero-actions">
+        <button class="scan-btn press" onclick="simulateScan()">${ic('camera')} ${t('scan')}</button>
+        <button class="sq-btn press" onclick="simulateScan()">${ic('image','sm')}${t('photos')}</button>
+        <button class="sq-btn press" onclick="simulateScan()">${ic('pdf','sm')}${t('pdf')}</button>
+      </div>
+      ${state.isPro?'':`<div class="usage">
+        <div class="row between"><span style="font-size:12.5px;font-weight:700">${left} / ${max} ${t('left')}</span>
+        <button class="go-pro press" onclick="go('paywall')">${ic('spark','xs')} ${t('unl')}</button></div>
+        <div class="bar"><i style="width:${left/max*100}%"></i></div></div>`}
+    </div>
+
+    <div class="sec-head"><h3>${t('recent')}</h3>
+      <div class="mini-seg">
+        <button class="${state.filter==='all'?'on':''}" onclick="state.filter='all';render()">${t('all')}</button>
+        <button class="${state.filter==='table'?'on':''}" onclick="state.filter='table';render()">${t('tables')}</button>
+        <button class="${state.filter==='text'?'on':''}" onclick="state.filter='text';render()">${t('text')}</button>
+      </div></div>
+    ${docs.length?docs.map(({d,i})=>`
+      <div class="card doc press" onclick="openDoc(${i})">
+        ${thumb(d)}
+        <div class="meta">
+          <div class="ttl">${d.pin?`<span class="pin">${ic('pin','xs')}</span>`:''}${esc(d.title)}</div>
+          <div class="sub"><span class="fmt ${d.mode}">${d.mode==='table'?'XLSX':'TEXT'}</span>
+            ${d.mode==='table'?`${d.rows.length} × ${d.rows[0].length}`:`${d.text.split(/\s+/).length} words`}<span class="dot"></span>${d.time}</div>
+        </div>
+        <span class="chev">${ic('right','sm')}</span>
+      </div>`).join(''):(!state.empty&&state.q)?`
+      <div class="card empty">
+        <div style="font-size:15px;font-weight:700">No scans match “${esc(state.q)}”</div>
+        <button class="sec-btn press" style="margin-top:12px;height:40px;font-size:13.5px" onclick="state.q='';render()">Clear search</button>
+      </div>`:`
+      <div class="card empty">
+        <div style="width:64px;height:64px;margin:0 auto 12px;border-radius:20px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center">${ic('table','lg')}</div>
+        <div style="font-size:17px;font-weight:800">Your scans will live here</div>
+        <div class="muted" style="font-size:13.5px;margin-top:6px;line-height:1.45">Three steps, about ten seconds.</div>
+        <div class="steps">
+          <div class="step"><span class="ic">${ic('camera')}</span>Snap</div>
+          <div class="step"><span class="ic">${ic('wand')}</span>Review</div>
+          <div class="step"><span class="ic">${ic('share')}</span>Export</div>
+        </div>
+        <button class="sec-btn press" style="margin-top:18px" onclick="state.empty=false;openDoc(0)">${ic('spark','sm')} Try a sample table</button>
+      </div>`}
+  </div></div>`;
+}
+
+function editorView(){
+  const d=state.docs[state.doc];
+  const head=`<div class="nav">
+    <button class="back" onclick="go('home')">${ic('left')}Scans</button>
+    <div class="nav-title">${esc(d.title)}</div>
+    <button class="primary-pill press" onclick="state.showExport=true;render()">${ic('share','sm')}${t('export')}</button></div>`;
+  const modeSeg=`<div class="seg-sm">
+      <button aria-label="Table view" class="${d.mode==='table'?'on':''}" onclick="state.docs[state.doc].mode='table';render()">${ic('table','sm')}</button>
+      <button aria-label="Text view" class="${d.mode==='text'?'on':''}" onclick="state.docs[state.doc].mode='text';if(!state.docs[state.doc].text)state.docs[state.doc].text=state.docs[state.doc].rows.map(r=>r.join('  ')).join('\\n');render()">${ic('text','sm')}</button></div>`;
+  if(d.mode==='text'){
+    const words=(d.text||'').split(/\s+/).filter(Boolean).length;
+    if(d._orig===undefined)d._orig=d.text||'';
+    return head+`<div class="ed-stats"><span class="tag">${ic('zap','xs')}${d.engine}</span><span class="tag" id="wordBadge">${words} words</span>${modeSeg}</div>
+      <div class="card text-card"><textarea oninput="state.docs[state.doc].text=this.value;const b=document.getElementById('wordBadge');if(b)b.textContent=this.value.split(/\\s+/).filter(Boolean).length+' words'">${esc(d.text||'')}</textarea></div>
+      <div class="toolbar">
+        <button class="tbtn" onclick="const x=state.docs[state.doc];x.text=x.text.split(/\\n\\n+/).map(p=>p.replace(/\\n/g,' ').replace(/[ \\t]{2,}/g,' ').trim()).join('\\n\\n');render();toast('Text & spacing cleaned','wand')">${ic('wand')}Clean</button>
+        <button class="tbtn" onclick="const x=state.docs[state.doc];x.text=x._orig;render();toast('Restored original text','restore')">${ic('eye')}Original</button>
+        <button class="tbtn" onclick="copyDoc()">${ic('copy')}Copy</button>
+        <button class="tbtn" onclick="state.showExport=true;render()">${ic('share')}Share</button>
+      </div>`;
+  }
+  const C=d.rows[0].length,sum=colSum(d,state.sc);
+  return head+`<div class="ed-stats">
+      <span class="tag">${ic('zap','xs')}${d.engine}</span>
+      <span class="tag">${d.rows.length} × ${C}</span>
+      ${sum?`<span class="tag acc">Σ ${col(state.sc)} = ${sum}</span>`:''}
+      ${modeSeg}</div>
+    <div class="grid-card"><table class="sheet">
+      <thead><tr><th class="rn"></th>${d.rows[0].map((_,c)=>`<th class="${c===state.sc?'on':''}" onclick="state.sc=${c};render()">${col(c)}</th>`).join('')}</tr></thead>
+      <tbody>${d.rows.map((row,r)=>`<tr class="${d.hdr&&r===0?'hdr':''}">
+        <td class="rn ${r===state.sr?'on':''}">${r+1}</td>
+        ${row.map((v,c)=>{const sel=r===state.sr&&c===state.sc;const band=!sel&&(r===state.sr||c===state.sc);
+          return `<td class="c ${sel?'sel':''} ${band?'band':''} ${!(d.hdr&&r===0)&&isNum(v)?'num':''} ${v===''?'empty-cell':''}" onclick="state.sr=${r};state.sc=${c};render();setTimeout(()=>document.getElementById('cellInput')?.focus(),0)">${esc(v)}</td>`}).join('')}
+      </tr>`).join('')}</tbody></table></div>
+    <div class="card cell-editor">
+      <span class="ref">${col(state.sc)}${state.sr+1}</span>
+      <input id="cellInput" value="${esc(d.rows[state.sr][state.sc])}" placeholder="Empty cell" oninput="state.docs[state.doc].rows[state.sr][state.sc]=this.value;document.querySelector('td.sel').textContent=this.value" onchange="render()" onkeydown="if(event.key==='Enter'||event.key==='Tab'){event.preventDefault();moveCell(event.shiftKey?-1:1)}"/>
+      <button class="nav-cell press" aria-label="Previous cell" onclick="moveCell(-1)">${ic('left','sm')}</button>
+      <button class="nav-cell press" aria-label="Next cell" onclick="moveCell(1)">${ic('right','sm')}</button>
+    </div>
+    <div class="toolbar">
+      <button class="tbtn" onclick="const x=state.docs[state.doc];x.rows.push(Array(x.rows[0].length).fill(''));state.sr=x.rows.length-1;render()">${ic('addrow')}Row</button>
+      <button class="tbtn" onclick="const x=state.docs[state.doc];x.rows.forEach(r=>r.push(''));state.sc=x.rows[0].length-1;render()">${ic('addcol')}Column</button>
+      <button class="tbtn" onclick="state.docs[state.doc].hdr=!state.docs[state.doc].hdr;render()">${ic('header')}Header</button>
+      <button class="tbtn danger" ${d.rows.length<2?'disabled':''} onclick="const x=state.docs[state.doc];x.rows.splice(state.sr,1);state.sr=Math.max(0,state.sr-1);render();toast('Row deleted','trash')">${ic('trash')}Delete</button>
+      <button class="tbtn" onclick="copyDoc()">${ic('copy')}Copy</button>
+    </div>`;
+}
+
+function exportSheet(){
+  const d=state.docs[state.doc],tbl=d.mode==='table';
+  const tile=(icn,bg,fg,ti,su,fn)=>`<button class="card tile press" onclick="${fn}"><span class="ic" style="background:${bg};color:${fg}">${ic(icn,'sm')}</span><div><div class="t">${ti}</div><div class="s">${su}</div></div></button>`;
+  return `<div class="backdrop" onclick="state.showExport=false;render()"><div class="sheet-m" onclick="event.stopPropagation()">
+    <div class="grab"></div>
+    <div class="row between" style="margin-bottom:12px"><b style="font-size:19px">${t('export')}</b>
+      <button class="circle-btn" aria-label="Close export sheet" style="width:30px;height:30px;box-shadow:none;background:var(--fill)" onclick="state.showExport=false;render()">${ic('x','xs')}</button></div>
+    <div class="card ex-head">${thumb(d)}<div style="min-width:0"><div style="font-weight:800;font-size:15.5px">${esc(d.title)}</div>
+      <div class="muted" style="font-size:12.5px;margin-top:3px">${tbl?`${d.rows.length} rows · ${d.rows[0].length} columns`:`${d.text.split(/\s+/).length} words`}</div></div></div>
+    <div style="margin-top:14px;display:flex;flex-direction:column;gap:10px">
+      ${tbl?`<button class="big-cta press" onclick="dlCSV(true)">${ic('table')} Export to Excel (.xlsx)</button>`:`<button class="big-cta press" onclick="copyDoc()">${ic('copy')} Copy All Text</button>`}
+      <button class="sec-btn press" onclick="copyDoc()">${ic('copy','sm')} ${tbl?'Copy for Google Sheets':'Share as Note'}</button>
+    </div>
+    <div class="cap">More formats</div>
+    <div class="tiles ${tbl?'':'cols-3'}">
+      ${tbl?tile('file','rgba(16,185,129,.14)','#10B981','CSV','Universal, UTF-8',"dlCSV(false)"):''}
+      ${tile('doc','rgba(239,68,68,.12)','#EF4444','PDF','Print-ready',"toast('PDF ready','dl')")}
+      ${tile('hash','rgba(139,92,246,.13)','#8B5CF6','Markdown','Notion · Docs',"toast('Markdown ready','dl')")}
+      ${tile('text','var(--blue-soft)','var(--blue)','Plain Text','No format',"toast('Text ready','dl')")}
+    </div>
+  </div></div>`;
+}
+
+function paywallView(){
+  const plans=[
+    {id:'annual',n:'Annual',d:'3-day free trial, then $19.99/yr',p:'$19.99',s:'$1.67 / mo',rib:'SAVE 87%'},
+    {id:'lifetime',n:'Lifetime',d:'Pay once, yours forever',p:'$29.99',s:'one-time'},
+    {id:'weekly',n:'Weekly',d:'Cancel anytime',p:'$2.99',s:'per week'}];
+  const cta=state.plan==='annual'?'Start Free Trial':state.plan==='lifetime'?'Unlock Forever':'Continue';
+  const micro=state.plan==='annual'?`${ic('shield','xs')} No payment due today · Cancel anytime`:state.plan==='lifetime'?`${ic('lock','xs')} One-time purchase · No subscription`:`${ic('restore','xs')} Renews weekly · Cancel anytime`;
+  return `<div class="nav" style="justify-content:space-between"><button class="back" onclick="toast('Purchases restored','restore')" style="font-size:14px">Restore</button>
+    <button class="circle-btn" aria-label="Close paywall" style="width:30px;height:30px;box-shadow:none;background:var(--fill)" onclick="go('home')">${ic('x','xs')}</button></div>
+  <div class="scroll"><div class="px" style="padding-bottom:14px">
+    <div class="pw-hero"><div class="pw-icon" style="width:62px;height:62px;border-radius:20px;margin-bottom:10px">${ic('table','lg')}</div>
+      <h2 style="font-size:23px">Unlimited scans. Zero retyping.</h2>
+      <p style="font-size:13.5px">Turn every paper table into a clean spreadsheet in seconds.</p></div>
+    <div class="card" style="padding:6px 14px;margin:14px 0 14px">
+      ${[['inf','Unlimited table & text scans'],['table','Real Excel .xlsx, CSV & PDF export'],['spark','AI Precision for messy, handwritten tables'],['lock','No ads · No account · Stays on device']].map(([i,s])=>`<div class="feat" style="padding:6px 0;font-size:13.5px"><span class="ck">${ic(i,'xs')}</span>${s}</div>`).join('')}
+    </div>
+    ${plans.map(p=>`<button class="plan ${state.plan===p.id?'on':''}" style="padding:12px 14px;margin-bottom:8px" onclick="state.plan='${p.id}';render()">
+      ${p.rib?`<span class="ribbon">${p.rib}</span>`:''}
+      <span class="radio">${state.plan===p.id?ic('check','xs'):''}</span>
+      <div><div class="pn" style="font-size:15px">${p.n}</div><div class="pd">${p.d}</div></div>
+      <div class="pp"><b style="font-size:17px">${p.p}</b><span>${p.s}</span></div></button>`).join('')}
+    ${state.plan==='annual'?`<div class="card timeline" style="margin:4px 0 6px;padding:12px 14px">
+      <div class="tl"><span class="b">${ic('spark','xs')}</span><div><div class="h">Today</div><div class="d">Full Pro access unlocked instantly</div></div></div>
+      <div class="tl"><span class="b g">${ic('cal','xs')}</span><div><div class="h">Day 3</div><div class="d">Trial ends — billed $19.99/yr unless canceled</div></div></div>
+    </div>`:''}
+  </div></div>
+  <div class="pw-cta-bar">
+    <button class="big-cta press" style="height:52px" onclick="state.isPro=true;go('home');toast('Welcome to TableSnap Pro','crown')">${cta}</button>
+    <div class="micro" style="margin-top:8px">${micro}</div>
+    <div class="links" style="margin-top:8px"><span>Terms</span><span>Privacy</span><span>Restore</span></div>
+  </div>`;
+}
+
+function settingsView(){
+  const gi=(i,bg,tt,sub,right='')=>`<div class="gi"><span class="sic" style="background:${bg}">${ic(i,'sm')}</span><div class="gt">${tt}${sub?`<div class="gs">${sub}</div>`:''}</div>${right}</div>`;
+  const chev=`<span class="chev">${ic('right','sm')}</span>`;
+  return `<div class="nav"><span style="width:60px"></span><div class="nav-title">Settings</div><button class="back" style="width:60px;justify-content:flex-end" onclick="go('home')">Done</button></div>
+  <div class="scroll"><div class="px" style="padding-bottom:30px;padding-top:6px">
+    <button class="card member press" style="width:100%;text-align:left;margin-bottom:22px;cursor:pointer" onclick="${state.isPro?'':"go('paywall')"}">
+      <span style="width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center">${ic('crown')}</span>
+      <div style="flex:1"><div style="font-weight:800;font-size:16px">${state.isPro?'TableSnap Pro':'Upgrade to Pro'}</div>
+      <div style="font-size:12.5px;opacity:.85;margin-top:2px">${state.isPro?'All features unlocked':'Unlimited scans · Excel export · AI'}</div></div>${state.isPro?'':ic('right','sm')}</button>
+    <div class="glabel">Recognition</div>
+    <div class="card group">
+      <div class="gi" style="cursor:pointer" onclick="state.ai=!state.ai;render()"><span class="sic" style="background:linear-gradient(135deg,#8B5CF6,#6366F1)">${ic('spark','sm')}</span><div class="gt">AI Precision Mode<div class="gs">Best for messy or handwritten tables</div></div><button role="switch" aria-checked="${state.ai}" aria-label="AI Precision Mode" class="switch ${state.ai?'':'off'}" onclick="event.stopPropagation();state.ai=!state.ai;render()"></button></div>
+      ${gi('globe','#3B82F6','Recognition Language','Automatic',chev)}
+    </div>
+    <div class="glabel">Privacy</div>
+    <div class="card group">
+      ${gi('lock','#10B981','Stored on this iPhone only','Encrypted with Data Protection')}
+      ${gi('shield','#0EA5E9','No account required','We never ask for your email')}
+    </div>
+    <div class="glabel">Support</div>
+    <div class="card group">
+      ${gi('star','#F59E0B','Rate TableSnap','',chev)}
+      ${gi('mail','#64748B','Contact Support','',chev)}
+      ${gi('restore','#0E7A70','Restore Purchases','',chev)}
+    </div>
+    <div class="muted" style="text-align:center;font-size:12px">TableSnap 1.0.0 · Privacy · Terms</div>
+  </div></div>`;
+}
+
+function scanningView(){
+  const st=['Detecting page edges','Reading text','Rebuilding rows & columns'];
+  return `<div class="scan-ov"><div class="paper">
+      <div class="corner" style="top:6px;left:6px;border-right:0;border-bottom:0;border-radius:8px 0 0 0"></div>
+      <div class="corner" style="top:6px;right:6px;border-left:0;border-bottom:0;border-radius:0 8px 0 0"></div>
+      <div class="corner" style="bottom:6px;left:6px;border-right:0;border-top:0;border-radius:0 0 0 8px"></div>
+      <div class="corner" style="bottom:6px;right:6px;border-left:0;border-top:0;border-radius:0 0 8px 0"></div>
+      ${[0,1,2,3,4,5,6,7,8,9,10,11].map(r=>`<div class="pr ${r===0?'h':''}"><i></i><i style="flex:.6"></i><i style="flex:.8"></i></div>`).join('')}
+      <div class="scanline"></div></div>
+    <div class="scan-steps">${st.map((s,i)=>`<div class="${state.scanStep>i?'on':''}">${state.scanStep>i?ic('check','sm'):ic('spark','sm')} ${s}</div>`).join('')}</div></div>`;
+}
+
+function render(resetScroll=false){
+  navStudio();
+  let h='';
+  if(state.screen==='home')h=homeView();
+  else if(state.screen==='editor')h=editorView();
+  else if(state.screen==='paywall')h=paywallView();
+  else if(state.screen==='settings')h=settingsView();
+  if(state.showExport)h+=exportSheet();
+  if(state.scanning)h+=scanningView();
+  if(state.toast)h+=`<div class="toast">${ic(state.toast.icon,'sm')}${state.toast.m}</div>`;
+  const root=document.getElementById('root');
+  const sc=root.querySelector('.scroll'),top=resetScroll?0:(sc?sc.scrollTop:0);
+  const gc=root.querySelector('.grid-card'),gl=resetScroll?0:(gc?gc.scrollLeft:0),gt=resetScroll?0:(gc?gc.scrollTop:0);
+  root.innerHTML=h;
+  const sc2=root.querySelector('.scroll');if(sc2)sc2.scrollTop=top;
+  const gc2=root.querySelector('.grid-card');if(gc2){gc2.scrollLeft=gl;gc2.scrollTop=gt}
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+name: Test & Export App Store Screenshots
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-and-screenshots:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Select iPhone Pro Max Simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          preferred = ["iPhone 16 Pro Max", "iPhone 15 Pro Max", "iPhone 16 Plus", "iPhone 15 Plus"]
+          candidates = []
+          for runtime, devs in sorted(data.items(), reverse=True):
+              if "iOS-" not in runtime:
+                  continue
+              ver = int(runtime.split("iOS-")[-1].split("-")[0])
+              if ver < 17:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable", True) and d["name"].startswith("iPhone"):
+                      candidates.append((d["name"], d["udid"]))
+          for p in preferred:
+              for name, udid in candidates:
+                  if name == p:
+                      print(udid)
+                      sys.exit(0)
+          if candidates:
+              print(candidates[0][1])
+              sys.exit(0)
+          sys.exit("No iOS 17+ iPhone simulator found")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+
+      - name: Run unit tests & UI screenshot capture
+        run: |
+          rm -rf TestResults.xcresult
+          xcodebuild \
+            -project TableSnap.xcodeproj \
+            -scheme TableSnap \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath TestResults.xcresult \
+            test
+
+      - name: Extract screenshots from xcresult
+        if: always()
+        run: |
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
+          ls -la screenshots
+
+      - name: Upload App Store Screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-screenshots
+          path: screenshots/
+          if-no-files-found: warn

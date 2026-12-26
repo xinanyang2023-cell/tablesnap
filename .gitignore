@@ -1,0 +1,10 @@
+.DS_Store
+*.xcodeproj
+build/
+private_keys/
+.venv/
+TestResults.xcresult
+screenshots/
+ExportOptions.plist
+cloudflare-worker/node_modules/
+cloudflare-worker/.wrangler/
